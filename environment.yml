@@ -1,0 +1,13 @@
+name: manrique-sunen-2020-replication
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13.11
+  - numpy=2.3.5
+  - matplotlib-base=3.10.7
+  - pytest=9.0.3
+  - pip
+  - pip:
+      - eccodes==2.45.0
+      - cdsapi==0.7.7
+      - ecmwf-api-client==1.6.5

@@ -1,0 +1,42 @@
+# Every setting the scripts use. Values follow Manrique-Suñén et al. (2020), Sect. 2 and Fig. 4a.
+
+[paths]
+data = "data"
+results = "results"
+paper_values = "reference/fig4a_digitised.csv"
+
+[forecast]
+# ECMWF-Ext-ENS hindcasts from the S2S database: one hindcast set per Monday and Thursday
+# start in 2016, each covering the 20 previous years (1996-2015), 11 members, daily means, 1.5 deg.
+year = 2016
+hindcast_years = 20
+members = 11
+# Forecast days 12-18 (week 2). Day 1 is the 0-24 h step range.
+first_day = 12
+last_day = 18
+# Starts four Mondays/Thursdays either side of 2016, needed only when year_end = "extend".
+first_start = "2015-12-17"
+last_start = "2017-01-12"
+
+[reference]
+# ERA-Interim 2 m temperature, 00/06/12/18 UTC, interpolated by MARS to the 1.5 deg grid.
+# Covers every day the week-2 forecasts verify on (28 Dec 1995 to 29 Jan 2016).
+period = ["1995-12-01", "2016-02-29"]
+
+[region]
+# Fig. 4a box: 35-65N, 240-280E. Download area (N/W/S/E) is the box plus one 1.5 deg row/column.
+lat = [35.0, 65.0]
+lon = [240.0, 280.0]
+download_area = [66.0, -121.5, 33.0, -78.0]
+grid = 1.5
+
+[climatology]
+# Setup 7: 4 starts before and 4 after the target start (9 starts x 20 years).
+half_window = 4
+# How the 9-start window behaves for the first and last starts of 2016; the paper does not say.
+# "shift": keep 9 consecutive 2016 starts. "extend": use the Dec 2015 / Jan 2017 starts.
+year_end = "shift"
+
+[box_mean]
+# The paper averages fair RPSS over the box; it does not say whether grid points are area-weighted.
+area_weighted = false
