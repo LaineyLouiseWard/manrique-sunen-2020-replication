@@ -16,8 +16,9 @@ description.
 
 ![Fig. 4a reproduced with ERA5, published values as circles](results/fig4a_vs_paper_era5.png)
 
-With ERA5 in place of the paper's ERA-Interim, the reproduced fair RPSS lies within 0.023 of the values read off the
-published figure in every month, for both setups (mean absolute difference 0.007).
+With ERA5 in place of the paper's ERA-Interim, the reproduced fair RPSS lies within 0.025 of the values read off the
+published figure in every month, for both setups (mean absolute difference 0.008). The circles are those read-off
+values, not data released by the authors.
 
 ## Method
 
@@ -38,8 +39,11 @@ published figure in every month, for both setups (mean absolute difference 0.007
 The paper does not state two details, which are settings in `config.toml`: how the running window behaves for the first
 and last starts of 2016 (`year_end`), and whether the box mean is area-weighted (`area_weighted`).
 
-The paper prints no table for Fig. 4a. `reference/fig4a_digitised.csv` holds its values read off the figure, by
-measuring each line's position against the axis ticks; they are good to about ±0.005.
+The authors did not release the values behind Fig. 4a, and the paper prints no table of them.
+`reference/fig4a_digitised.csv` holds values read off the published figure by `reference/digitise_fig4a.py`, which
+renders the PDF page with PyMuPDF, fixes both value axes from their tick marks, and finds each line at each month by
+its colour. The readings agree with each other: fair RPSS equals 1 − fair RPS / reference RPS to within 0.004 at every
+point. Treat them as good to about ±0.005.
 
 ## Getting started
 
@@ -66,7 +70,8 @@ pytest tests
 | `scores.py` | Terciles, fair RPS and the two climatologies |
 | `verify.py` | Fig. 4a values next to the published ones |
 | `plot.py` | Fig. 4a in the published layout |
-| `reference/fig4a_digitised.csv` | Values read off the published Fig. 4a |
+| `reference/digitise_fig4a.py` | Reads the values off the published Fig. 4a (`python reference/digitise_fig4a.py PAPER.pdf`) |
+| `reference/fig4a_digitised.csv` | Those values |
 | `tests/` | Fair RPS against a hand-worked case, no-skill and perfect forecasts, the running window, the reference RPS |
 
 ## Data
