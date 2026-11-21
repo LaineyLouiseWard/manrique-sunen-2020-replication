@@ -2,7 +2,7 @@
 12-18) 2 m temperature over 35-65N, 240-280E, for the starts of each month of 2016, with
 setup 5 (monthly climatology) and setup 7 (monthly running-window climatology), raw forecasts.
 
-Writes results/fig4a.csv, with the values read off the published figure alongside.
+Writes results/fig4a_<reference source>.csv, with the values read off the published figure alongside.
 """
 import csv
 
@@ -13,7 +13,8 @@ from scores import box_mean, month_scores
 
 
 def run():
-    d = np.load(ROOT / CFG["paths"]["data"] / "week2.npz")
+    src = CFG["reference"]["source"]
+    d = np.load(ROOT / CFG["paths"]["data"] / f"week2_{src}.npz")
     starts = d["starts"].astype(object)
     year = CFG["forecast"]["year"]
     in_year = np.array([i for i, s in enumerate(starts) if s.year == year])
@@ -37,7 +38,7 @@ def run():
                 "clim_rps": round(box_mean(clim, d["lat"], weighted), 3),
                 "paper_clim_rps": float(p["rps_climatology"]),
             })
-    out = ROOT / CFG["paths"]["results"] / "fig4a.csv"
+    out = ROOT / CFG["paths"]["results"] / f"fig4a_{src}.csv"
     out.parent.mkdir(exist_ok=True)
     with open(out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))

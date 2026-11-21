@@ -53,6 +53,18 @@ def test_window_extends_into_neighbouring_years():
     assert list(window(112, 4, 4, None)) == list(range(0, 9))
 
 
+def test_climatological_rps_is_four_ninths_for_both_setups():
+    # Fig. 4a: the reference RPS stays at about 0.44 whatever the setup; a drifting seasonal cycle must not change it.
+    rng = np.random.default_rng(3)
+    trend = np.linspace(0, 3, 30)[:, None, None, None]
+    fc = rng.normal(size=(30, 20, 11, 2, 2)) + trend[..., None]
+    ob = rng.normal(size=(30, 20, 2, 2)) + trend
+    target, year_index = np.arange(10, 19), np.arange(30)
+    for setup in (5, 7):
+        _, clim = month_scores(fc, ob, target, setup, half=4, year_index=year_index)
+        np.testing.assert_allclose(clim, 4 / 9, atol=0.005)
+
+
 def test_setups_agree_when_window_equals_month():
     # With every start drawn from one distribution and 9 starts per "month", setup 7 with a
     # window equal to the month must give the same scores as setup 5.

@@ -49,29 +49,25 @@ def month_scores(fc, ob, target, setup, half=4, year_index=None):
     """Mean fair RPS of the forecast and of climatology at each grid point, over all
     forecast-observation pairs of the target starts (one calendar month).
 
-    setup 5: one climatology from all target starts (the calendar month).
-    setup 7: for each target start, a climatology from the 9 starts centred on it.
-    The climatology sets the tercile bounds for forecast and observations separately.
+    Anomalies are taken from the setup's climatological mean, separately for forecasts and observations:
+      setup 5: the mean over all target starts (the calendar month);
+      setup 7: for each target start, the mean over the 9 starts centred on it.
+    Tercile bounds come from the month's pooled anomalies, so each tercile holds a third of the observations
+    and the climatological RPS is about 4/9 for both setups, as in the paper's Fig. 4a.
     """
-    m = fc.shape[2]
     if setup == 5:
-        f, o = fc[target], ob[target]
-        fb = np.quantile(f, QUANTILES, axis=(0, 1, 2))
-        ob_ = np.quantile(o, QUANTILES, axis=(0, 1))
-        oc = categories(o, ob_)
-        rps = fair_rps(np.moveaxis(categories(f, fb), 2, -1), oc, m)
-        return rps.mean((0, 1)), climatology_rps(oc).mean((0, 1))
-    if setup == 7:
-        rps, ref = [], []
-        for i in target:
-            w = window(fc.shape[0], i, half, year_index)
-            fb = np.quantile(fc[w], QUANTILES, axis=(0, 1, 2))
-            ob_ = np.quantile(ob[w], QUANTILES, axis=(0, 1))
-            oc = categories(ob[i], ob_)
-            rps.append(fair_rps(np.moveaxis(categories(fc[i], fb), 1, -1), oc, m))
-            ref.append(climatology_rps(oc))
-        return np.mean(rps, axis=(0, 1)), np.mean(ref, axis=(0, 1))
-    raise ValueError(f"setup {setup} not implemented")
+        fa = fc[target] - fc[target].mean(axis=(0, 1, 2))
+        oa = ob[target] - ob[target].mean(axis=(0, 1))
+    elif setup == 7:
+        wins = [window(fc.shape[0], i, half, year_index) for i in target]
+        fa = np.stack([fc[i] - fc[w].mean(axis=(0, 1, 2)) for i, w in zip(target, wins)])
+        oa = np.stack([ob[i] - ob[w].mean(axis=(0, 1)) for i, w in zip(target, wins)])
+    else:
+        raise ValueError(f"setup {setup} not implemented")
+    oc = categories(oa, np.quantile(oa, QUANTILES, axis=(0, 1)))
+    fcat = categories(fa, np.quantile(fa, QUANTILES, axis=(0, 1, 2)))
+    rps = fair_rps(np.moveaxis(fcat, 2, -1), oc, fc.shape[2])       # members to the last axis
+    return rps.mean((0, 1)), climatology_rps(oc).mean((0, 1))
 
 
 def box_mean(field, lat, weighted):

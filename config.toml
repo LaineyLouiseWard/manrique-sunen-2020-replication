@@ -19,7 +19,9 @@ first_start = "2015-12-17"
 last_start = "2017-01-12"
 
 [reference]
-# ERA-Interim 2 m temperature, 00/06/12/18 UTC, interpolated by MARS to the 1.5 deg grid.
+# 2 m temperature at 00/06/12/18 UTC, interpolated to the 1.5 deg grid. The paper used "era-interim" (from MARS);
+# "era5" (from the Copernicus Climate Data Store) is its successor.
+source = "era5"
 # Covers every day the week-2 forecasts verify on (28 Dec 1995 to 29 Jan 2016).
 period = ["1995-12-01", "2016-02-29"]
 

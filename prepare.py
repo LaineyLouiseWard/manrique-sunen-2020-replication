@@ -1,13 +1,13 @@
 """Turn the downloaded GRIB files into week-2 means over the Fig. 4a box.
 
-Writes data/week2.npz with
+Writes data/week2_<reference source>.npz with
   starts   (S,)                start dates
   hdates   (S, Y)              hindcast start dates
   forecast (S, Y, M, lat, lon) week-2 mean 2 m temperature of each member (K)
-  observed (S, Y, lat, lon)    ERA-Interim mean over the same 7 days (K)
+  observed (S, Y, lat, lon)    reference mean over the same 7 days (K)
   lat, lon                     box grid points
 Week 2 is days 12-18: the mean of the seven daily means with step ranges 264-288 h ... 408-432 h.
-ERA-Interim daily means are the mean of the 00/06/12/18 UTC analyses.
+Reference daily means are the mean of the 00/06/12/18 UTC fields.
 """
 import datetime as dt
 from concurrent.futures import ProcessPoolExecutor
@@ -15,7 +15,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from eccodes import codes_get, codes_get_values, codes_grib_new_from_file, codes_release
 
-from download import CFG, ROOT, forecast_file, starts
+from download import CFG, ROOT, forecast_file, reference_file, starts
 
 DAYS = range(CFG["forecast"]["first_day"], CFG["forecast"]["last_day"] + 1)
 
@@ -59,9 +59,8 @@ def read_forecast(start):
 
 
 def read_reference():
-    """ERA-Interim daily means {date: field} over the box, with the box's lat/lon."""
-    first, last = CFG["reference"]["period"]
-    meta, fields, lat, lon = read_grib(ROOT / CFG["paths"]["data"] / f"ei_2t_6h_{first}_{last}.grib", ["dataDate"])
+    """Reference daily means {date: field} over the box, with the box's lat/lon."""
+    meta, fields, lat, lon = read_grib(reference_file(), ["dataDate"])
     dates, index, counts = np.unique([m[0] for m in meta], return_inverse=True, return_counts=True)
     assert (counts == 4).all(), "every day needs 00/06/12/18 UTC"
     daily = np.zeros((dates.size, lat.size, lon.size))
@@ -83,7 +82,7 @@ if __name__ == "__main__":
     assert np.array_equal(lat, rlat) and np.array_equal(lon, rlon), "forecast and reference grids differ"
     forecast = np.stack([week for _, week, _, _ in fc])
     observed = np.stack([[week_mean(daily, h) for h in hd] for hd, *_ in fc])
-    out = ROOT / CFG["paths"]["data"] / "week2.npz"
+    out = ROOT / CFG["paths"]["data"] / f"week2_{CFG['reference']['source']}.npz"
     np.savez(out, starts=np.array(s, dtype="datetime64[D]"), hdates=np.array([hd for hd, *_ in fc], dtype="datetime64[D]"),
              forecast=forecast, observed=observed, lat=lat, lon=lon)
     print(f"wrote {out}: forecast {forecast.shape}, box {lat.size} x {lon.size} points")

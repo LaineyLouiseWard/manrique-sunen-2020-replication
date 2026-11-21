@@ -12,16 +12,26 @@ two climatologies: the calendar month (the paper's setup 5) and a 9-start runnin
 published figure are the authors'. They did not publish code; this is an independent implementation from the paper's
 description.
 
+## Result
+
+![Fig. 4a reproduced with ERA5, published values as circles](results/fig4a_vs_paper_era5.png)
+
+With ERA5 in place of the paper's ERA-Interim, the reproduced fair RPSS lies within 0.023 of the values read off the
+published figure in every month, for both setups (mean absolute difference 0.007).
+
 ## Method
 
 - Forecasts: ECMWF-Ext-ENS hindcasts from the S2S database (ECMWF Data Store), 1.5° grid, daily means. Each Monday and
   Thursday start of 2016 has 20 hindcast years (1996-2015) and 11 members. The hindcasts for the 29 February 2016 start
   run from 28 February.
-- Reference: ERA-Interim 2 m temperature at 00, 06, 12 and 18 UTC, interpolated by MARS to the same grid and averaged to
-  daily means.
+- Reference: 2 m temperature at 00, 06, 12 and 18 UTC on the same grid, averaged to daily means. The paper used
+  ERA-Interim (from MARS); ERA5 (from the Copernicus Climate Data Store) can be used instead, set by `source` in
+  `config.toml`. The results in `results/` are for the reference named in their file names.
 - Week 2 is the mean of days 12 to 18, where day 1 is the 0-24 h step range.
-- Terciles are set separately for forecasts and observations from each setup's climatology: all starts in the calendar
-  month (8 or 9 starts × 20 years), or the 9 starts centred on each start date.
+- Anomalies are taken from each setup's climatological mean, separately for forecasts and observations: the mean over
+  all starts in the calendar month (8 or 9 starts × 20 years), or over the 9 starts centred on each start date. Tercile
+  bounds come from the month's pooled anomalies. This reading reproduces the paper's reference RPS of about 0.44 under
+  both setups (the red "R" lines in Fig. 4a); bounds taken from each start's own 9-start window do not.
 - Fair RPS for three categories (Ferro 2014). The reference forecast gives each tercile one third. The fair RPSS at a
   grid point uses all forecast-observation pairs of the month, and the box value is the mean over grid points.
 
@@ -33,16 +43,16 @@ measuring each line's position against the axis ticks; they are good to about ±
 
 ## Getting started
 
-Needs an ECMWF account with MARS access (`~/.ecmwfapirc`), and the S2S licence accepted on the ECMWF Data Store
-(key in `~/.cdsapirc`).
+Needs the S2S licence accepted on the ECMWF Data Store (key in `~/.cdsapirc`; the same key serves the Climate Data
+Store for ERA5), and MARS access (`~/.ecmwfapirc`) for ERA-Interim.
 
 ```bash
 conda env create -f environment.yml
 conda activate manrique-sunen-2020-replication
-python download.py      # about 300 MB; restart-safe
-python prepare.py       # week-2 means over the box -> data/week2.npz
-python verify.py        # fair RPSS and RPS per month and setup -> results/fig4a.csv
-python plot.py          # results/fig4a.png and results/fig4a_vs_paper.png
+python download.py      # about 310 MB; restart-safe
+python prepare.py       # week-2 means over the box -> data/week2_<source>.npz
+python verify.py        # fair RPSS and RPS per month and setup -> results/fig4a_<source>.csv
+python plot.py          # results/fig4a_<source>.png and results/fig4a_vs_paper_<source>.png
 pytest tests
 ```
 
@@ -51,18 +61,19 @@ pytest tests
 | File | Contents |
 | --- | --- |
 | `config.toml` | Every setting, taken from the paper |
-| `download.py` | Forecasts from the ECMWF Data Store, ERA-Interim from MARS |
+| `download.py` | Forecasts from the ECMWF Data Store; ERA-Interim from MARS or ERA5 from the Climate Data Store |
 | `prepare.py` | Week-2 means over the box |
 | `scores.py` | Terciles, fair RPS and the two climatologies |
 | `verify.py` | Fig. 4a values next to the published ones |
 | `plot.py` | Fig. 4a in the published layout |
 | `reference/fig4a_digitised.csv` | Values read off the published Fig. 4a |
-| `tests/` | Fair RPS against a hand-worked case, no-skill and perfect forecasts, the running window |
+| `tests/` | Fair RPS against a hand-worked case, no-skill and perfect forecasts, the running window, the reference RPS |
 
 ## Data
 
 Downloaded data go to `data/`, which is not tracked. The S2S data are used under the
-[S2S licence](https://ecds.ecmwf.int/datasets/s2s-reforecasts), and ERA-Interim is from ECMWF.
+[S2S licence](https://ecds.ecmwf.int/datasets/s2s-reforecasts). ERA-Interim is from ECMWF; ERA5 is from the Copernicus
+Climate Change Service.
 
 ## Licence
 

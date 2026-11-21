@@ -1,8 +1,9 @@
 """Download the forecasts and the reference for Fig. 4a of Manrique-Suñén et al. (2020).
 
 Forecasts: ECMWF hindcasts from the S2S database, through the ECMWF Data Store (ECDS,
-dataset "s2s-reforecasts"); key in ~/.cdsapirc. Reference: ERA-Interim 2 m temperature analyses
-at 00/06/12/18 UTC from MARS; key in ~/.ecmwfapirc. Both on the 1.5 deg grid over the box.
+dataset "s2s-reforecasts"); key in ~/.cdsapirc. Reference: 2 m temperature at 00/06/12/18 UTC from
+ERA-Interim (MARS, key in ~/.ecmwfapirc) or ERA5 (Climate Data Store, key in ~/.cdsapirc), as set in
+config.toml. Both on the 1.5 deg grid over the box.
 
 Files already on disk are skipped, so a stopped run resumes when started again.
 Usage: python download.py [--workers 3]
@@ -55,21 +56,34 @@ def get_forecast(start, key):
     tmp.rename(target)
 
 
+def reference_file():
+    return ROOT / CFG["paths"]["data"] / f"{CFG['reference']['source']}_2t_6h.grib"
+
+
 def get_reference():
-    from ecmwfapi import ECMWFService
-    first, last = CFG["reference"]["period"]
-    target = ROOT / CFG["paths"]["data"] / f"ei_2t_6h_{first}_{last}.grib"
+    target = reference_file()
     if target.exists():
         return
-    n, w, s, e = CFG["region"]["download_area"]
-    g = CFG["region"]["grid"]
-    req = {
-        "class": "ei", "expver": "1", "stream": "oper", "type": "an", "levtype": "sfc",
-        "param": "167.128", "date": f"{first}/to/{last}", "time": "00/06/12/18",
-        "grid": f"{g}/{g}", "area": f"{n}/{w}/{s}/{e}",
-    }
+    first, last = CFG["reference"]["period"]
+    area, g = CFG["region"]["download_area"], CFG["region"]["grid"]
     tmp = target.with_suffix(".part")
-    ECMWFService("mars").execute(req, str(tmp))
+    if CFG["reference"]["source"] == "era5":
+        import cdsapi
+        req = {  # whole years: the store takes lists of years, months and days, not a date range
+            "product_type": ["reanalysis"], "variable": ["2m_temperature"],
+            "year": [str(y) for y in range(int(first[:4]), int(last[:4]) + 1)],
+            "month": [f"{m:02d}" for m in range(1, 13)], "day": [f"{d:02d}" for d in range(1, 32)],
+            "time": ["00:00", "06:00", "12:00", "18:00"], "area": area, "grid": [g, g], "data_format": "grib",
+        }
+        cdsapi.Client().retrieve("reanalysis-era5-single-levels", req).download(str(tmp))
+    else:
+        from ecmwfapi import ECMWFService
+        req = {
+            "class": "ei", "expver": "1", "stream": "oper", "type": "an", "levtype": "sfc",
+            "param": "167.128", "date": f"{first}/to/{last}", "time": "00/06/12/18",
+            "grid": f"{g}/{g}", "area": "/".join(str(x) for x in area),
+        }
+        ECMWFService("mars").execute(req, str(tmp))
     tmp.rename(target)
 
 

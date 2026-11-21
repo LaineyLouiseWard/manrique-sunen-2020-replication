@@ -1,7 +1,7 @@
-"""Draw Fig. 4a in the published layout (R base graphics look) from results/fig4a.csv.
+"""Draw Fig. 4a in the published layout (R base graphics look) from results/fig4a_<source>.csv.
 
-results/fig4a.png           this replication
-results/fig4a_vs_paper.png  the same, with the values read off the published figure as circles
+results/fig4a_<source>.png           this reproduction
+results/fig4a_vs_paper_<source>.png  the same, with the values read off the published figure as circles
 """
 import csv
 
@@ -15,6 +15,8 @@ from matplotlib import font_manager
 from download import CFG, ROOT
 
 RED = "#FF0000"
+SRC = CFG["reference"]["source"]
+REF_LABEL = {"era-interim": "ERA\u2212I", "era5": "ERA5"}[SRC]
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 # The paper's figure uses R's default Helvetica; take the first Helvetica-like font installed.
 HELVETICA = ["Helvetica", "Nimbus Sans", "Arial", "Liberation Sans", "DejaVu Sans"]
@@ -25,7 +27,7 @@ plt.rcParams.update({"font.family": FONT, "mathtext.default": "regular",
 
 
 def load():
-    with open(ROOT / CFG["paths"]["results"] / "fig4a.csv") as fh:
+    with open(ROOT / CFG["paths"]["results"] / f"fig4a_{SRC}.csv") as fh:
         rows = list(csv.DictReader(fh))
     get = lambda col, s: np.array([float(r[col]) for r in rows if int(r["setup"]) == s])
     return {k: (get(k, 5), get(k, 7)) for k in
@@ -85,8 +87,8 @@ def draw(v, with_paper, path):
     rc7, = ar.plot([], [], color=RED, lw=0.8, ls=(0, (1, 2.5)), marker="$R$", ms=4.5, mew=0.3)
     leg = ar.legend([r5, r7, rc5, rc7], ["ECMWF−Ext−ENS monthly clim",
                                          "ECMWF−Ext−ENS monthly clim running window",
-                                         "Reference: ERA−I monthly clim",
-                                         "Reference: ERA−I monthly clim running window"],
+                                         f"Reference: {REF_LABEL} monthly clim",
+                                         f"Reference: {REF_LABEL} monthly clim running window"],
                     loc="upper right", bbox_to_anchor=(1.0, 1.02), frameon=False, fontsize=7.5, handlelength=2.6)
     for t in leg.get_texts():
         t.set_color(RED)
@@ -98,6 +100,6 @@ def draw(v, with_paper, path):
 if __name__ == "__main__":
     v = load()
     out = ROOT / CFG["paths"]["results"]
-    draw(v, False, out / "fig4a.png")
-    draw(v, True, out / "fig4a_vs_paper.png")
-    print(f"wrote {out / 'fig4a.png'} and {out / 'fig4a_vs_paper.png'}")
+    draw(v, False, out / f"fig4a_{SRC}.png")
+    draw(v, True, out / f"fig4a_vs_paper_{SRC}.png")
+    print(f"wrote {out / f'fig4a_{SRC}.png'} and {out / f'fig4a_vs_paper_{SRC}.png'}")
