@@ -17,53 +17,61 @@ from eccodes import codes_get, codes_get_values, codes_grib_new_from_file, codes
 
 from download import CFG, ROOT, forecast_file, starts
 
+DAYS = range(CFG["forecast"]["first_day"], CFG["forecast"]["last_day"] + 1)
 
-def messages(path, keys):
-    """Yield (key values, 2-D field, lat, lon) for every message in a regular lat-lon GRIB file."""
+
+def read_grib(path, keys):
+    """Every message of a regular lat-lon GRIB file, cut to the box: (keys per message, fields (N, lat, lon), lat, lon)."""
+    meta, fields = [], []
     with open(path, "rb") as fh:
         while (h := codes_grib_new_from_file(fh)) is not None:
-            nj, ni = codes_get(h, "Nj"), codes_get(h, "Ni")
-            assert codes_get(h, "gridType") == "regular_ll" and codes_get(h, "jScansPositively") == 0
-            lat = codes_get(h, "latitudeOfFirstGridPointInDegrees") - codes_get(h, "jDirectionIncrementInDegrees") * np.arange(nj)
-            lon = (codes_get(h, "longitudeOfFirstGridPointInDegrees") + codes_get(h, "iDirectionIncrementInDegrees") * np.arange(ni)) % 360
-            yield [codes_get(h, k) for k in keys], codes_get_values(h).reshape(nj, ni), lat, lon
+            if not fields:  # all messages in a file share one grid
+                assert codes_get(h, "gridType") == "regular_ll" and codes_get(h, "jScansPositively") == 0
+                lat = (codes_get(h, "latitudeOfFirstGridPointInDegrees")
+                       - codes_get(h, "jDirectionIncrementInDegrees") * np.arange(codes_get(h, "Nj")))
+                lon = (codes_get(h, "longitudeOfFirstGridPointInDegrees")
+                       + codes_get(h, "iDirectionIncrementInDegrees") * np.arange(codes_get(h, "Ni"))) % 360
+                r = CFG["region"]
+                jb, ib = (lat >= r["lat"][0]) & (lat <= r["lat"][1]), (lon >= r["lon"][0]) & (lon <= r["lon"][1])
+            meta.append(tuple(codes_get(h, k) for k in keys))
+            fields.append(codes_get_values(h).reshape(lat.size, lon.size)[np.ix_(jb, ib)])
             codes_release(h)
+    return meta, np.stack(fields), lat[jb], lon[ib]
 
 
-def box(lat, lon):
-    r = CFG["region"]
-    return ((lat >= r["lat"][0]) & (lat <= r["lat"][1]), (lon >= r["lon"][0]) & (lon <= r["lon"][1]))
+def to_date(yyyymmdd):
+    return dt.datetime.strptime(str(yyyymmdd), "%Y%m%d").date()
 
 
 def read_forecast(start):
+    """Week-2 mean of every hindcast year and member for one start: (hdates, array (Y, M, lat, lon), lat, lon)."""
     f = CFG["forecast"]
-    steps = {f"{24 * (d - 1)}-{24 * d}" for d in range(f["first_day"], f["last_day"] + 1)}
-    total, seen = {}, {}
-    for (hdate, number, step), field, lat, lon in messages(forecast_file(start), ["dataDate", "number", "stepRange"]):
-        assert step in steps, (start, step)
-        jb, ib = box(lat, lon)
-        k = (hdate, number)
-        total[k] = total.get(k, 0) + field[np.ix_(jb, ib)]
-        seen.setdefault(k, set()).add(step)
-    hdates = sorted({h for h, _ in total})
-    numbers = sorted({n for _, n in total})
-    assert len(hdates) == f["hindcast_years"] and numbers == list(range(f["members"])), (start, len(hdates), numbers)
-    assert all(s == steps for s in seen.values()), start
-    week = np.stack([[total[(h, n)] / len(steps) for n in numbers] for h in hdates])
-    hd = [dt.datetime.strptime(str(h), "%Y%m%d").date() for h in hdates]
-    return hd, week, lat[jb], lon[ib]
+    steps = [f"{24 * (d - 1)}-{24 * d}" for d in DAYS]
+    meta, fields, lat, lon = read_grib(forecast_file(start), ["dataDate", "number", "stepRange"])
+    hdates, members = sorted({m[0] for m in meta}), sorted({m[1] for m in meta})
+    assert len(hdates) == f["hindcast_years"] and members == list(range(f["members"])), (start, hdates, members)
+    # every hindcast year, member and day exactly once
+    assert sorted(meta) == sorted((h, n, s) for h in hdates for n in members for s in steps), f"{start}: fields missing"
+    week = np.zeros((len(hdates), len(members), lat.size, lon.size))
+    for (h, n, _), field in zip(meta, fields):
+        week[hdates.index(h), n] += field / len(steps)
+    return [to_date(h) for h in hdates], week, lat, lon
 
 
 def read_reference():
+    """ERA-Interim daily means {date: field} over the box, with the box's lat/lon."""
     first, last = CFG["reference"]["period"]
-    path = ROOT / CFG["paths"]["data"] / f"ei_2t_6h_{first}_{last}.grib"
-    total, count = {}, {}
-    for (date, _), field, lat, lon in messages(path, ["dataDate", "dataTime"]):
-        jb, ib = box(lat, lon)
-        total[date] = total.get(date, 0) + field[np.ix_(jb, ib)]
-        count[date] = count.get(date, 0) + 1
-    assert set(count.values()) == {4}, "every day needs 00/06/12/18 UTC"
-    return {dt.datetime.strptime(str(d), "%Y%m%d").date(): total[d] / 4 for d in total}, lat[jb], lon[ib]
+    meta, fields, lat, lon = read_grib(ROOT / CFG["paths"]["data"] / f"ei_2t_6h_{first}_{last}.grib", ["dataDate"])
+    dates, index, counts = np.unique([m[0] for m in meta], return_inverse=True, return_counts=True)
+    assert (counts == 4).all(), "every day needs 00/06/12/18 UTC"
+    daily = np.zeros((dates.size, lat.size, lon.size))
+    np.add.at(daily, index, fields / 4)
+    return {to_date(d): daily[i] for i, d in enumerate(dates)}, lat, lon
+
+
+def week_mean(daily, hdate):
+    """Observed mean over the forecast's days 12-18; day 1 is the hindcast start date."""
+    return np.mean([daily[hdate + dt.timedelta(days=d - 1)] for d in DAYS], axis=0)
 
 
 if __name__ == "__main__":
@@ -71,13 +79,11 @@ if __name__ == "__main__":
     with ProcessPoolExecutor() as pool:
         fc = list(pool.map(read_forecast, s))
     daily, rlat, rlon = read_reference()
-    f = CFG["forecast"]
     lat, lon = fc[0][2], fc[0][3]
     assert np.array_equal(lat, rlat) and np.array_equal(lon, rlon), "forecast and reference grids differ"
-    hdates = np.array([x[0] for x in fc], dtype="datetime64[D]")
-    observed = np.stack([[np.mean([daily[h + dt.timedelta(days=d - 1)] for d in range(f["first_day"], f["last_day"] + 1)], axis=0)
-                          for h in x[0]] for x in fc])
+    forecast = np.stack([week for _, week, _, _ in fc])
+    observed = np.stack([[week_mean(daily, h) for h in hd] for hd, *_ in fc])
     out = ROOT / CFG["paths"]["data"] / "week2.npz"
-    np.savez(out, starts=np.array(s, dtype="datetime64[D]"), hdates=hdates,
-             forecast=np.stack([x[1] for x in fc]), observed=observed, lat=lat, lon=lon)
-    print(f"wrote {out}: {len(s)} starts, forecast {np.stack([x[1] for x in fc]).shape}, box {lat.size} x {lon.size} points")
+    np.savez(out, starts=np.array(s, dtype="datetime64[D]"), hdates=np.array([hd for hd, *_ in fc], dtype="datetime64[D]"),
+             forecast=forecast, observed=observed, lat=lat, lon=lon)
+    print(f"wrote {out}: forecast {forecast.shape}, box {lat.size} x {lon.size} points")

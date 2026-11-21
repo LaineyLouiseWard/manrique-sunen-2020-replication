@@ -17,9 +17,10 @@ def categories(x, bounds):
 def fair_rps(member_cat, obs_cat, m):
     """Fair RPS of an m-member ensemble (members on the last axis) for three categories."""
     rps = 0.0
-    for k in (0, 1):
-        e = (member_cat <= k).sum(-1)
+    for k in (0, 1):  # cumulative over the first two categories; the third always sums to 1
+        e = (member_cat <= k).sum(-1)  # members in category k or below
         o = obs_cat <= k
+        # usual RPS term, minus the expected penalty for having only m members (Ferro 2014)
         rps = rps + (e / m - o) ** 2 - e * (m - e) / (m ** 2 * (m - 1))
     return rps
 
@@ -74,5 +75,6 @@ def month_scores(fc, ob, target, setup, half=4, year_index=None):
 
 
 def box_mean(field, lat, weighted):
+    """Mean over the box's grid points, optionally weighted by cos(latitude)."""
     w = np.broadcast_to(np.cos(np.deg2rad(lat))[:, None], field.shape) if weighted else None
     return float(np.average(field, weights=w))

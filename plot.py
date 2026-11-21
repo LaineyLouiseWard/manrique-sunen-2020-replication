@@ -32,10 +32,9 @@ def load():
             ("fair_rpss", "paper_fair_rpss", "fair_rps", "paper_fair_rps", "clim_rps")}
 
 
-def r_points(ax, x, y, ls):
-    """R type = "b" with pch = "R": the letter at each point, line segments in the gaps."""
+def r_points(ax, x, y, ls, f=0.22):
+    """R type = "b" with pch = "R": the letter at each point, line segments in the gaps (f = gap fraction)."""
     for x0, x1, y0, y1 in zip(x[:-1], x[1:], y[:-1], y[1:]):
-        f = 0.22
         ax.plot([x0 + f * (x1 - x0), x1 - f * (x1 - x0)], [y0 + f * (y1 - y0), y1 - f * (y1 - y0)],
                 color=RED, lw=0.8, ls=ls)
     for xi, yi in zip(x, y):
@@ -57,6 +56,7 @@ def draw(v, with_paper, path):
     ax.set_ylabel("Fair RPSS", fontsize=12, fontweight="bold")
     l5, = ax.plot(x, v["fair_rpss"][0], color="k", lw=1.6)
     l7, = ax.plot(x, v["fair_rpss"][1], color="k", lw=2.2, ls=(0, (0.6, 2.2)), dash_capstyle="round")
+    # legend text as printed in the paper, which shows its hyphens as minus signs
     handles = [(l5, "ECMWF−Ext−ENS monthly clim"), (l7, "ECMWF−Ext−ENS monthly clim running window")]
     if with_paper:
         p, = ax.plot(x, v["paper_fair_rpss"][0], "o", mfc="none", mec="0.45", ms=4.5)

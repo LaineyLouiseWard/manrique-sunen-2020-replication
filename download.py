@@ -78,6 +78,7 @@ if __name__ == "__main__":
     ap.add_argument("--workers", type=int, default=3)
     args = ap.parse_args()
     (ROOT / CFG["paths"]["data"]).mkdir(exist_ok=True)
+    # ECDS takes the same personal access token as the CDS, but at its own address
     key = next(l.split(":", 1)[1].strip() for l in open(Path.home() / ".cdsapirc") if l.startswith("key:"))
     with ThreadPoolExecutor(args.workers + 1) as pool:
         jobs = [pool.submit(get_reference)] + [pool.submit(get_forecast, s, key) for s in starts()]
