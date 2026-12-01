@@ -1,9 +1,11 @@
 """Fig. 4 of Manrique-Suñén et al. (2020) for week-2 (days 12-18) 2 m temperature over 35-65N, 240-280E, for the
 starts of each month of 2016, with setup 5 (monthly climatology) and setup 7 (monthly running-window climatology),
-raw forecasts: (a) fair RPSS and fair RPS for terciles; (b) fair CRPSS and fair CRPS.
+raw forecasts: (a) fair RPSS and fair RPS for terciles; (b) fair CRPSS and fair CRPS. Also Fig. 2, panels 1 and 3,
+over the same box: fair RPSS at each grid point for the 4 April start alone (setup 1) and for all April starts
+(setup 3), both with a weekly climatology.
 
 Writes results/fig4a_<reference source>.csv and results/fig4b_<reference source>.csv, with the values read off the
-published figure alongside.
+published figure alongside, and results/fig2_box_<reference source>.csv.
 """
 import csv
 
@@ -62,6 +64,25 @@ def run():
             print(f"Fig. 4{panel}, setup {setup}: {score} minus paper, mean {diff.mean():+.3f}, "
                   f"mean absolute {np.abs(diff).mean():.3f}, largest {diff[np.abs(diff).argmax()]:+.3f}")
         print(f"wrote {out}")
+    fig2_box(d, starts, in_year, weighted)
+
+
+def fig2_box(d, starts, in_year, weighted):
+    """Fig. 2, panels 1 and 3, over the box: fair RPSS at each grid point."""
+    april = np.array([i for i in in_year if starts[i].month == 4])
+    april4 = np.array([i for i in april if starts[i].day == 4])
+    maps = [1 - np.divide(*month_scores(d["forecast"], d["observed"], t, 3)) for t in (april4, april)]
+    out = ROOT / CFG["paths"]["results"] / f"fig2_box_{CFG['reference']['source']}.csv"
+    with open(out, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["lat", "lon", "fair_rpss_setup1", "fair_rpss_setup3"])
+        for j, la in enumerate(d["lat"]):
+            for i, lo in enumerate(d["lon"]):
+                w.writerow([la, lo, round(maps[0][j, i], 3), round(maps[1][j, i], 3)])
+    for k, m in zip((1, 3), maps):
+        print(f"Fig. 2 panel {k} over the box: mean {box_mean(m, d['lat'], weighted):.3f}, "
+              f"{m.min():.2f} to {m.max():.2f}")
+    print(f"wrote {out}")
 
 
 if __name__ == "__main__":

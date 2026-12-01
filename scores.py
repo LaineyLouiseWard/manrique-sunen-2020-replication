@@ -1,5 +1,5 @@
 """Fair ranked probability skill score for terciles and fair continuous ranked probability skill score (Ferro 2014),
-with the climatology setups 5 and 7 of Manrique-Suñén et al. (2020, Table 1).
+with the climatology setups 3, 5 and 7 of Manrique-Suñén et al. (2020, Table 1); setup 1 is setup 3 for one start.
 
 Arrays: forecast (start, year, member, lat, lon); observed (start, year, lat, lon).
 """
@@ -54,11 +54,16 @@ def window(n_starts, i, half, year_index):
 
 def anomalies(fc, ob, target, setup, half=4, year_index=None):
     """Anomalies of the target starts from the setup's climatological mean, separately for forecasts and observations:
+      setup 3: each start's own mean over the 20 years (weekly climatology; setup 1 when the target is one start);
       setup 5: the mean over all target starts (the calendar month);
       setup 7: for each target start, the mean over the 9 starts centred on it.
     Also returns, for each target start, the observed anomalies its climatology pools (starts x years, lat, lon).
     """
-    if setup == 5:
+    if setup == 3:
+        fa = np.stack([fc[i] - fc[i].mean(axis=(0, 1)) for i in target])
+        oa = np.stack([ob[i] - ob[i].mean(axis=0) for i in target])
+        pools = list(oa)
+    elif setup == 5:
         fa = fc[target] - fc[target].mean(axis=(0, 1, 2))
         oa = ob[target] - ob[target].mean(axis=(0, 1))
         pools = [oa.reshape(-1, *oa.shape[2:])] * len(target)

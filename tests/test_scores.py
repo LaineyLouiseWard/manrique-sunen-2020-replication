@@ -111,3 +111,16 @@ def test_running_window_benchmark_moves_with_the_start():
     np.testing.assert_allclose(p5[0].mean(0), 0, atol=1e-12)                 # about each grid point's own mean
     np.testing.assert_allclose(p7[0], (ob[6:15] - ob[6:15].mean(axis=(0, 1))).reshape(-1, 2, 2))
     np.testing.assert_allclose(p7[-1], (ob[14:23] - ob[14:23].mean(axis=(0, 1))).reshape(-1, 2, 2))
+
+
+def test_weekly_climatology_is_each_starts_own_mean():
+    # Setup 3 (and setup 1, one start): anomalies from each start's own 20-year mean, so a drift between starts
+    # leaves no trace in them.
+    rng = np.random.default_rng(6)
+    trend = np.linspace(0, 20, 30)[:, None, None, None]
+    ob = rng.normal(size=(30, 20, 2, 2)) + trend
+    fc = rng.normal(size=(30, 20, 11, 2, 2)) + trend[..., None]
+    fa, oa, pools = anomalies(fc, ob, np.arange(10, 19), 3)
+    np.testing.assert_allclose(oa.mean(axis=1), 0, atol=1e-12)
+    np.testing.assert_allclose(fa.mean(axis=(1, 2)), 0, atol=1e-12)
+    np.testing.assert_allclose(pools[0], oa[0])

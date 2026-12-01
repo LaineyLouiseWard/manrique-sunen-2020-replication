@@ -1,6 +1,6 @@
 # Reproducing Fig. 4 of Manrique-Suñén et al. (2020)
 
-This repository recomputes Fig. 4 of
+This repository recomputes Fig. 4, and panels 1 and 3 of Fig. 2 over the Fig. 4 box, of
 
 > Manrique-Suñén, A., N. Gonzalez-Reviriego, V. Torralba, N. Cortesi and F. J. Doblas-Reyes (2020). Choices in the
 > verification of S2S forecasts and their implications for climate services. *Monthly Weather Review*, 148,
@@ -26,6 +26,11 @@ values, not data released by the authors.
 The reproduced fair CRPSS lies within 0.020 of the read-off values in every month, for both setups (mean absolute
 difference 0.009).
 
+Fig. 2 maps fair RPSS for April globally; panels 1 and 3 use a weekly climatology, with the 4 April start alone (20
+forecast-observation pairs) and with all eight April starts (160 pairs). Over the Fig. 4 box, `results/fig2_box_era5.csv`
+gives −0.37 to 0.53 across grid points for the single start and −0.06 to 0.50 for all April starts, the noisy and
+smooth fields of the published panels.
+
 ## Method
 
 - Forecasts: ECMWF-Ext-ENS hindcasts from the S2S database (ECMWF Data Store), 1.5° grid, daily means. Each Monday and
@@ -41,6 +46,8 @@ difference 0.009).
   both setups (the red "R" lines in Fig. 4a); bounds taken from each start's own 9-start window do not.
 - Fair RPS for three categories (Ferro 2014). The reference forecast gives each tercile one third. The fair RPSS at a
   grid point uses all forecast-observation pairs of the month, and the box value is the mean over grid points.
+- Weekly climatology (Fig. 2, panels 1 and 3): anomalies from each start's own 20-year mean; tercile bounds from the
+  pooled anomalies of the starts scored, as for setups 5 and 7.
 - Fair CRPS of the 11 members (Ferro 2014). The reference forecast is an ensemble of every observed anomaly the setup's
   climatology pools for that start (the month's, or the 9-start window's about its own mean), scored with the fair CRPS
   too. This reading reproduces the paper's reference CRPS lines in Fig. 4b, which differ between the setups.
@@ -65,7 +72,7 @@ conda env create -f environment.yml
 conda activate manrique-sunen-2020-replication
 python download.py      # about 310 MB; restart-safe
 python prepare.py       # week-2 means over the box -> data/week2_<source>.npz
-python verify.py        # Fig. 4a and 4b values per month and setup -> results/fig4[ab]_<source>.csv
+python verify.py        # Fig. 4a and 4b per month and setup, Fig. 2 panels 1 and 3 over the box -> results/
 python plot.py          # results/fig4[ab]_<source>.png and results/fig4[ab]_vs_paper_<source>.png
 pytest tests
 ```
@@ -77,8 +84,8 @@ pytest tests
 | `config.toml` | Every setting, taken from the paper |
 | `download.py` | Forecasts from the ECMWF Data Store; ERA-Interim from MARS or ERA5 from the Climate Data Store |
 | `prepare.py` | Week-2 means over the box |
-| `scores.py` | Terciles, fair RPS, fair CRPS and the two climatologies |
-| `verify.py` | Fig. 4a and 4b values next to the published ones |
+| `scores.py` | Terciles, fair RPS, fair CRPS and the three climatologies |
+| `verify.py` | Fig. 4a and 4b values next to the published ones; Fig. 2 panels 1 and 3 over the box |
 | `plot.py` | Fig. 4a and 4b in the published layout |
 | `reference/digitise_fig4a.py` | Reads the values off the published Fig. 4a (`python reference/digitise_fig4a.py PAPER.pdf`) |
 | `reference/fig4a_digitised.csv` | Those values |
