@@ -32,7 +32,8 @@ def read_grib(path, keys):
                 lon = (codes_get(h, "longitudeOfFirstGridPointInDegrees")
                        + codes_get(h, "iDirectionIncrementInDegrees") * np.arange(codes_get(h, "Ni"))) % 360
                 r = CFG["region"]
-                jb, ib = (lat >= r["lat"][0]) & (lat <= r["lat"][1]), (lon >= r["lon"][0]) & (lon <= r["lon"][1])
+                jb = (lat >= r["lat"][0]) & (lat <= r["lat"][1])
+                ib = (lon - r["lon"][0]) % 360 <= (r["lon"][1] - r["lon"][0]) % 360  # also for boxes across 0 deg
             meta.append(tuple(codes_get(h, k) for k in keys))
             fields.append(codes_get_values(h).reshape(lat.size, lon.size)[np.ix_(jb, ib)])
             codes_release(h)

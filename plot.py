@@ -43,7 +43,7 @@ def r_points(ax, x, y, ls, f=0.22):
         ax.text(xi, yi, "R", color=RED, ha="center", va="center", fontsize=8)
 
 
-def draw(v, with_paper, path):
+def draw(v, with_paper, path, legend=True, rps=True):
     x = np.arange(1, 13)
     fig, ax = plt.subplots(figsize=(7.2, 2.7))
     fig.subplots_adjust(left=0.1, right=0.88, top=0.93, bottom=0.12)
@@ -51,27 +51,34 @@ def draw(v, with_paper, path):
     ax.set_xlim(0.56, 12.44)
     ax.set_yticks(np.arange(0, 1.01, 0.2), [f"{t:.1f}" for t in np.arange(0, 1.01, 0.2)], rotation=90, va="center")
     ax.set_xticks(x, MONTHS)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    ax.spines["left"].set_bounds(0, 1)
-    ax.spines["bottom"].set_bounds(1, 12)
+    for side in ("left", "top", "bottom"):            # full box, as in the published figure
+        ax.spines[side].set_visible(True)
+    ax.spines["right"].set_visible(False)             # the red right-hand axis is drawn by the twin axes
     ax.set_ylabel("Fair RPSS", fontsize=12, fontweight="bold")
-    l5, = ax.plot(x, v["fair_rpss"][0], color="k", lw=1.6)
-    l7, = ax.plot(x, v["fair_rpss"][1], color="k", lw=2.2, ls=(0, (0.6, 2.2)), dash_capstyle="round")
+    l5, = ax.plot(x, v["fair_rpss"][0], color="k", lw=1.1)
+    l7, = ax.plot(x, v["fair_rpss"][1], color="k", lw=1.5, ls=(0, (0.6, 3.2)), dash_capstyle="round")
     # legend text as printed in the paper, which shows its hyphens as minus signs
     handles = [(l5, "ECMWF−Ext−ENS monthly clim"), (l7, "ECMWF−Ext−ENS monthly clim running window")]
     if with_paper:
         p, = ax.plot(x, v["paper_fair_rpss"][0], "o", mfc="none", mec="0.45", ms=4.5)
         ax.plot(x, v["paper_fair_rpss"][1], "o", mfc="none", mec="0.45", ms=4.5)
         handles.append((p, "Published values (read off the figure)"))
-    ax.legend(*zip(*handles), loc="upper left", bbox_to_anchor=(0.0, 1.02), frameon=False, fontsize=7.5,
-              handlelength=2.6)
+    if legend:
+        ax.legend(*zip(*handles), loc="upper left", bbox_to_anchor=(0.0, 1.02), frameon=False, fontsize=7.5,
+                  handlelength=2.6)
+
+    ax.text(-0.02, 1.05, "a)", transform=ax.transAxes, fontsize=9)
+    if not rps:                                       # the two fair RPSS lines only, in a closed box
+        ax.spines["right"].set_visible(True)
+        fig.savefig(path, dpi=200)
+        plt.close(fig)
+        return
 
     ar = ax.twinx()
     ar.set_ylim(-0.026, 0.676)
     for side in ("top", "left", "bottom"):
         ar.spines[side].set_visible(False)
-    ar.spines["right"].set_bounds(0, 0.6)
+    ar.spines["right"].set_visible(True)
     ar.spines["right"].set_color(RED)
     ar.tick_params(axis="y", colors=RED)
     ar.set_yticks(np.arange(0, 0.61, 0.2), [f"{t:.1f}" for t in np.arange(0, 0.61, 0.2)], rotation=90, va="center")
@@ -85,14 +92,15 @@ def draw(v, with_paper, path):
         ar.plot(x, v["paper_fair_rps"][1], "o", mfc="none", mec=(1, 0.55, 0.55), ms=4.5)
     rc5, = ar.plot([], [], color=RED, lw=0.8, marker="$R$", ms=4.5, mew=0.3)
     rc7, = ar.plot([], [], color=RED, lw=0.8, ls=(0, (1, 2.5)), marker="$R$", ms=4.5, mew=0.3)
-    leg = ar.legend([r5, r7, rc5, rc7], ["ECMWF−Ext−ENS monthly clim",
-                                         "ECMWF−Ext−ENS monthly clim running window",
-                                         f"Reference: {REF_LABEL} monthly clim",
-                                         f"Reference: {REF_LABEL} monthly clim running window"],
-                    loc="upper right", bbox_to_anchor=(1.0, 1.02), frameon=False, fontsize=7.5, handlelength=2.6)
-    for t in leg.get_texts():
-        t.set_color(RED)
-    ax.text(-0.02, 1.05, "a)", transform=ax.transAxes, fontsize=9)
+    if legend:
+        leg = ar.legend([r5, r7, rc5, rc7], ["ECMWF−Ext−ENS monthly clim",
+                                             "ECMWF−Ext−ENS monthly clim running window",
+                                             f"Reference: {REF_LABEL} monthly clim",
+                                             f"Reference: {REF_LABEL} monthly clim running window"],
+                        loc="upper right", bbox_to_anchor=(1.0, 1.02), frameon=False, fontsize=7.5,
+                        handlelength=2.6)
+        for t in leg.get_texts():
+            t.set_color(RED)
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
