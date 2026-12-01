@@ -1,13 +1,14 @@
-# Reproducing Fig. 4a of Manrique-Suñén et al. (2020)
+# Reproducing Fig. 4 of Manrique-Suñén et al. (2020)
 
-This repository recomputes Fig. 4a of
+This repository recomputes Fig. 4 of
 
 > Manrique-Suñén, A., N. Gonzalez-Reviriego, V. Torralba, N. Cortesi and F. J. Doblas-Reyes (2020). Choices in the
 > verification of S2S forecasts and their implications for climate services. *Monthly Weather Review*, 148,
 > 3995-4008. [doi:10.1175/MWR-D-20-0067.1](https://doi.org/10.1175/MWR-D-20-0067.1)
 
 Fig. 4a shows the fair ranked probability skill score (fair RPSS) for terciles of week-2 (days 12 to 18) 2 m temperature
-from ECMWF extended-range hindcasts, averaged over 35-65°N, 240-280°E, for the starts of each month of 2016. It compares
+from ECMWF extended-range hindcasts, averaged over 35-65°N, 240-280°E, for the starts of each month of 2016; Fig. 4b shows
+the fair continuous ranked probability skill score (fair CRPSS) of the same forecasts. Each panel compares
 two climatologies: the calendar month (the paper's setup 5) and a 9-start running window (setup 7). The method and the
 published figure are the authors'. They did not publish code; this is an independent implementation from the paper's
 description.
@@ -19,6 +20,11 @@ description.
 With ERA5 in place of the paper's ERA-Interim, the reproduced fair RPSS lies within 0.025 of the values read off the
 published figure in every month, for both setups (mean absolute difference 0.008). The circles are those read-off
 values, not data released by the authors.
+
+![Fig. 4b reproduced with ERA5, published values as circles](results/fig4b_vs_paper_era5.png)
+
+The reproduced fair CRPSS lies within 0.020 of the read-off values in every month, for both setups (mean absolute
+difference 0.009).
 
 ## Method
 
@@ -35,6 +41,9 @@ values, not data released by the authors.
   both setups (the red "R" lines in Fig. 4a); bounds taken from each start's own 9-start window do not.
 - Fair RPS for three categories (Ferro 2014). The reference forecast gives each tercile one third. The fair RPSS at a
   grid point uses all forecast-observation pairs of the month, and the box value is the mean over grid points.
+- Fair CRPS of the 11 members (Ferro 2014). The reference forecast is an ensemble of every observed anomaly the setup's
+  climatology pools for that start (the month's, or the 9-start window's about its own mean), scored with the fair CRPS
+  too. This reading reproduces the paper's reference CRPS lines in Fig. 4b, which differ between the setups.
 
 The paper does not state two details, which are settings in `config.toml`: how the running window behaves for the first
 and last starts of 2016 (`year_end`), and whether the box mean is area-weighted (`area_weighted`).
@@ -43,7 +52,8 @@ The authors did not release the values behind Fig. 4a, and the paper prints no t
 `reference/fig4a_digitised.csv` holds values read off the published figure by `reference/digitise_fig4a.py`, which
 renders the PDF page with PyMuPDF, fixes both value axes from their tick marks, and finds each line at each month by
 its colour. The readings agree with each other: fair RPSS equals 1 − fair RPS / reference RPS to within 0.004 at every
-point. Treat them as good to about ±0.005.
+point. Treat them as good to about ±0.005. `reference/digitise_fig4b.py` reads the two fair CRPSS lines of Fig. 4b the same
+way into `reference/fig4b_digitised.csv`; its red lines lie on top of each other in most months and are not read.
 
 ## Getting started
 
@@ -55,8 +65,8 @@ conda env create -f environment.yml
 conda activate manrique-sunen-2020-replication
 python download.py      # about 310 MB; restart-safe
 python prepare.py       # week-2 means over the box -> data/week2_<source>.npz
-python verify.py        # fair RPSS and RPS per month and setup -> results/fig4a_<source>.csv
-python plot.py          # results/fig4a_<source>.png and results/fig4a_vs_paper_<source>.png
+python verify.py        # Fig. 4a and 4b values per month and setup -> results/fig4[ab]_<source>.csv
+python plot.py          # results/fig4[ab]_<source>.png and results/fig4[ab]_vs_paper_<source>.png
 pytest tests
 ```
 
@@ -67,12 +77,13 @@ pytest tests
 | `config.toml` | Every setting, taken from the paper |
 | `download.py` | Forecasts from the ECMWF Data Store; ERA-Interim from MARS or ERA5 from the Climate Data Store |
 | `prepare.py` | Week-2 means over the box |
-| `scores.py` | Terciles, fair RPS and the two climatologies |
-| `verify.py` | Fig. 4a values next to the published ones |
-| `plot.py` | Fig. 4a in the published layout |
+| `scores.py` | Terciles, fair RPS, fair CRPS and the two climatologies |
+| `verify.py` | Fig. 4a and 4b values next to the published ones |
+| `plot.py` | Fig. 4a and 4b in the published layout |
 | `reference/digitise_fig4a.py` | Reads the values off the published Fig. 4a (`python reference/digitise_fig4a.py PAPER.pdf`) |
 | `reference/fig4a_digitised.csv` | Those values |
-| `tests/` | Fair RPS against a hand-worked case, no-skill and perfect forecasts, the running window, the reference RPS |
+| `reference/digitise_fig4b.py`, `reference/fig4b_digitised.csv` | The same for the fair CRPSS lines of Fig. 4b |
+| `tests/` | Fair RPS and fair CRPS against hand-worked cases, no-skill and perfect forecasts, the running window, the reference RPS and CRPS |
 
 ## Data
 

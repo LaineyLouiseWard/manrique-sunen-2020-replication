@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from scores import categories, climatology_rps, fair_rps, month_scores, window  # noqa: E402
+from scores import anomalies, categories, climatology_rps, fair_crps, fair_rps, month_crps, month_scores, window  # noqa: E402
 
 
 def test_fair_rps_hand_example():
@@ -75,3 +75,39 @@ def test_setups_agree_when_window_equals_month():
     r7, c7 = month_scores(fc, ob, target, 7, half=4, year_index=target)
     np.testing.assert_allclose(r5, r7)
     np.testing.assert_allclose(c5, c7)
+
+
+def test_fair_crps_hand_example():
+    # members 1, 3, 5 and observation 2: mean |x - y| = 5/3; pairwise |xi - xj| sum 16, over 2*3*2 = 4/3
+    assert fair_crps(np.array([1.0, 3.0, 5.0]), np.array(2.0)) == pytest.approx(1 / 3)
+
+
+def test_monthly_climatology_makes_a_worse_crps_benchmark():
+    # Fig. 4b: with a seasonal drift through the month that forecasts and observations share, the forecast's
+    # fair CRPS hardly changes between setups, but the climatological forecast of setup 5 scores worse.
+    def scores_with(top):
+        rng = np.random.default_rng(4)
+        trend = np.linspace(0, top, 30)[:, None, None, None]
+        signal = rng.normal(size=(30, 20, 2, 2))
+        ob = signal + rng.normal(size=signal.shape) + trend
+        fc = (signal + trend)[:, :, None] + rng.normal(size=(30, 20, 11, 2, 2))
+        target, year_index = np.arange(10, 19), np.arange(30)
+        return [month_crps(fc, ob, target, s, half=4, year_index=year_index) for s in (5, 7)]
+    (f5, c5), (f7, c7) = scores_with(20)                    # drift about 3 times the weekly spread, as in October
+    np.testing.assert_allclose(f5, f7, rtol=0.05)
+    assert (c5 > 1.2 * c7).all()
+
+
+def test_running_window_benchmark_moves_with_the_start():
+    # The climatological forecast pools the observed anomalies of the setup's climatology: one pool for the whole
+    # month in setup 5, and for setup 7 the 9 starts around each start, about their own mean.
+    rng = np.random.default_rng(5)
+    ob = rng.normal(size=(30, 20, 2, 2)) + np.linspace(0, 20, 30)[:, None, None, None]
+    fc = rng.normal(size=(30, 20, 11, 2, 2))
+    target, year_index = np.arange(10, 19), np.arange(30)
+    *_, p5 = anomalies(fc, ob, target, 5, half=4, year_index=year_index)
+    *_, p7 = anomalies(fc, ob, target, 7, half=4, year_index=year_index)
+    assert all(np.array_equal(p, p5[0]) for p in p5)
+    np.testing.assert_allclose(p5[0].mean(0), 0, atol=1e-12)                 # about each grid point's own mean
+    np.testing.assert_allclose(p7[0], (ob[6:15] - ob[6:15].mean(axis=(0, 1))).reshape(-1, 2, 2))
+    np.testing.assert_allclose(p7[-1], (ob[14:23] - ob[14:23].mean(axis=(0, 1))).reshape(-1, 2, 2))

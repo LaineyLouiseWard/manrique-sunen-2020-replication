@@ -4,6 +4,7 @@
 data = "data"
 results = "results"
 paper_values = "reference/fig4a_digitised.csv"
+paper_values_4b = "reference/fig4b_digitised.csv"
 
 [forecast]
 # ECMWF-Ext-ENS hindcasts from the S2S database: one hindcast set per Monday and Thursday
